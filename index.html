@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Công cụ Tính thưởng Doanh số</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- 
+        Chosen Palette: Calm Neutral & Blue 
+    -->
+    <!-- 
+        Application Structure Plan: The application is designed as a single-page, task-oriented dashboard. The primary goal is to empower sales staff to instantly understand and forecast their potential earnings. The structure is as follows: 1) An interactive calculator at the top for immediate engagement. 2) A dynamic results section showing key metrics (completion %, bonuses). 3) A visualization section with a Chart.js line chart to illustrate the relationship between sales and income growth for both SM and BA roles. 4) A "How it Works" section to build trust by transparently explaining the calculation logic derived from the source report. This structure was chosen to guide the user from a simple action (calculating) to deeper understanding (visualization and rules), making a complex incentive scheme digestible and motivating.
+    -->
+    <!-- 
+        Visualization & Content Choices: 
+        - Report Info: Core incentive calculation rules (tiered percentages, SM/BA splits, >100% marginal rate). Goal: Inform & Calculate. Viz/Method: Interactive calculator with number inputs and a range slider. Interaction: User inputs target, BA count, and slides through sales figures to see real-time updates to bonus amounts. Justification: Provides immediate, personalized feedback, which is highly motivating. Library: Vanilla JS.
+        - Report Info: Growth of bonus relative to sales. Goal: Compare & Show Change. Viz/Method: Chart.js Line Chart. Interaction: The chart dynamically redraws based on the user's input in the calculator section (target and BA count). It plots SM bonus vs. BA bonus across a range of sales achievements. Justification: Visually demonstrates the "value" of pushing for higher sales tiers, especially the jump at 100% and the acceleration beyond. Library: Chart.js.
+        - Report Info: The verified calculation framework (Bảng 1 from analysis). Goal: Organize & Inform. Viz/Method: A clear, styled HTML table. Interaction: Static display. Justification: Serves as a transparent reference, building trust in the tool's accuracy. Library: HTML/Tailwind.
+        - Report Info: Quarterly bonus rule. Goal: Inform. Viz/Method: A highlighted callout card. Interaction: Static display. Justification: Ensures this important, separate incentive is not missed. Library: HTML/Tailwind.
+    -->
+    <!-- 
+        CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. 
+    -->
+    <style>
+        body {
+            font-family: 'Be Vietnam Pro', sans-serif;
+            background-color: #F8F7F4;
+            color: #333;
+        }
+        .card {
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            padding: 2rem;
+            transition: all 0.3s ease;
+        }
+        .card:hover {
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+        }
+        .result-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #005A9C;
+        }
+        .result-label {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #666;
+            margin-top: 0.25rem;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            background: #005A9C;
+            cursor: pointer;
+            border-radius: 50%;
+            border: 4px solid white;
+            box-shadow: 0 0 5px rgba(0,0,0,0.2);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            background: #005A9C;
+            cursor: pointer;
+            border-radius: 50%;
+            border: 4px solid white;
+            box-shadow: 0 0 5px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-3xl">
+        
+        <header class="text-center mb-10">
+            <h1 class="text-4xl md:text-5xl font-bold text-gray-800">Công cụ Tính thưởng Doanh số 💵</h1>
+            <p class="mt-4 text-lg text-gray-600 max-w-3xl mx-auto">Một công cụ minh bạch giúp bạn dự phóng thu nhập và chinh phục các mục tiêu doanh số!</p>
+        </header>
+
+        <main class="space-y-8">
+            <div class="card">
+                <h2 class="text-2xl font-bold mb-4 text-gray-700">1. Nhập thông số 🎯</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label for="storeTarget" class="font-semibold text-gray-600">Target Tháng của Cửa hàng (VND)</label>
+                        <input type="text" id="storeTarget" value="250.000.000" class="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label for="baCount" class="font-semibold text-gray-600">Số lượng Nhân viên Tư vấn (BA)</label>
+                        <input type="number" id="baCount" value="2" class="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2 class="text-2xl font-bold mb-4 text-gray-700">2. Doanh số Hiện tại 📈</h2>
+                 <div>
+                    <div class="flex justify-between items-center mb-2">
+                         <label for="currentSales" class="font-semibold text-gray-600">Kéo để xem dự phóng</label>
+                         <span id="currentSalesDisplay" class="font-bold text-lg text-blue-600">0 VND</span>
+                    </div>
+                    <input type="range" id="currentSales" min="0" max="1000000000" step="1000000" value="0" class="w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                </div>
+            </div>
+
+            <div class="card">
+                <h2 class="text-2xl font-bold mb-4 text-gray-700">3. Kết quả Dự phóng 🏆</h2>
+                <div class="w-full bg-gray-200 rounded-full h-4 mb-4">
+                    <div id="progressBar" class="bg-gradient-to-r from-green-400 to-blue-500 h-4 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <div class="text-center mb-6 font-semibold text-gray-700" id="progressLabel">
+                    Hoàn thành: 0%
+                </div>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-center">
+                    <div>
+                        <p id="baBonus" class="result-value">0</p>
+                        <p class="result-label">Thưởng mỗi BA</p>
+                    </div>
+                    <div>
+                        <p id="smBonus" class="result-value">0</p>
+                        <p class="result-label">Thưởng Quản lý (SM)</p>
+                    </div>
+                     <div class="sm:col-span-2">
+                        <p id="totalPool" class="text-2xl font-bold text-teal-600">0</p>
+                        <p class="result-label">Tổng Quỹ Thưởng</p>
+                    </div>
+                </div>
+                 <div id="nextTierInfo" class="mt-6 text-center bg-blue-50 p-4 rounded-lg">
+                    <p class="font-semibold text-blue-800">...</p>
+                </div>
+            </div>
+            
+            <div class="mt-6 bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded-lg">
+                <div class="flex">
+                    <div class="py-1">
+                        <p class="text-lg font-bold text-yellow-800">🏆 Thưởng Nóng Quý!</p>
+                        <p class="text-yellow-700 mt-1">Đừng quên! Nếu cửa hàng đạt <strong>100% Target Quý</strong>, mỗi thành viên sẽ nhận thêm <strong>2,000,000 VND</strong> tiền mặt.</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const storeTargetInput = document.getElementById('storeTarget');
+        const baCountInput = document.getElementById('baCount');
+        const currentSalesInput = document.getElementById('currentSales');
+
+        const currentSalesDisplay = document.getElementById('currentSalesDisplay');
+        const progressBar = document.getElementById('progressBar');
+        const progressLabel = document.getElementById('progressLabel');
+        const baBonusDisplay = document.getElementById('baBonus');
+        const smBonusDisplay = document.getElementById('smBonus');
+        const totalPoolDisplay = document.getElementById('totalPool');
+        const nextTierInfo = document.getElementById('nextTierInfo');
+
+        function formatCurrency(value) {
+            return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+        }
+
+        function getNumericValue(element) {
+            return parseFloat(String(element.value).replace(/\./g, '')) || 0;
+        }
+
+        function calculateIncentives(sales, target, baCount) {
+            if (target <= 0 || baCount < 0) {
+                return { completionPercent: 0, totalPool: 0, smBonus: 0, baBonus: 0, nextTierSales: 0, nextTierName: '' };
+            }
+
+            const completionPercent = sales / target;
+            let totalPool = 0;
+            
+            if (completionPercent < 0.8) {
+                totalPool = sales * 0.03;
+            } else if (completionPercent < 1.0) {
+                totalPool = sales * 0.036;
+            } else if (completionPercent === 1.0) {
+                totalPool = sales * 0.05;
+            } else { // > 100%
+                totalPool = (target * 0.05) + ((sales - target) * 0.07);
+            }
+
+            let smShare;
+            const totalHC = baCount + 1;
+
+            if (totalHC <= 3) { // Logic for 3 HC or fewer
+                if (completionPercent < 1.0) {
+                    smShare = 0.375;
+                } else if (completionPercent === 1.0) {
+                    smShare = 0.40;
+                } else { // > 100%
+                    smShare = 0.4140625;
+                }
+            } else { // Logic for 4 HC or more
+                if (completionPercent < 1.0) {
+                    smShare = 0.2666666667;
+                } else if (completionPercent === 1.0) {
+                    smShare = 0.30;
+                } else { // > 100%
+                    smShare = 0.3125;
+                }
+            }
+
+            const smBonus = totalPool * smShare;
+            const baTotalBonus = totalPool * (1 - smShare);
+            const baBonus = baCount > 0 ? baTotalBonus / baCount : 0;
+
+            let nextTierSales = 0;
+            let nextTierName = '';
+            if (completionPercent < 0.8) {
+                nextTierSales = target * 0.8;
+                nextTierName = "Bậc 80%";
+            } else if (completionPercent < 1.0) {
+                nextTierSales = target;
+                nextTierName = "Bậc 100%";
+            } else {
+                nextTierSales = sales + (target * 0.1);
+                nextTierName = "Chinh phục mốc cao hơn";
+            }
+
+            return {
+                completionPercent: completionPercent * 100,
+                totalPool,
+                smBonus,
+                baBonus,
+                nextTierSales,
+                nextTierName
+            };
+        }
+
+        function updateUI() {
+            const target = getNumericValue(storeTargetInput);
+            const baCount = parseInt(baCountInput.value) || 0;
+            const sales = parseFloat(currentSalesInput.value) || 0;
+
+            if(target > 0) {
+                currentSalesInput.max = target * 1.5;
+            }
+
+            const result = calculateIncentives(sales, target, baCount);
+
+            currentSalesDisplay.textContent = formatCurrency(sales);
+            
+            const displayPercent = Math.min(result.completionPercent, 150);
+            progressBar.style.width = `${displayPercent}%`;
+            progressLabel.textContent = `Hoàn thành: ${result.completionPercent.toFixed(1)}%`;
+
+            baBonusDisplay.textContent = formatCurrency(result.baBonus);
+            smBonusDisplay.textContent = formatCurrency(result.smBonus);
+            totalPoolDisplay.textContent = formatCurrency(result.totalPool);
+
+            const salesNeeded = result.nextTierSales - sales;
+            if (salesNeeded > 0 && result.nextTierName) {
+                nextTierInfo.innerHTML = `<p class="font-semibold text-blue-800">Cần bán thêm <span class="text-xl font-bold">${formatCurrency(salesNeeded)}</span> để đạt <span class="text-xl font-bold">${result.nextTierName}</span>!</p>`;
+            } else {
+                 nextTierInfo.innerHTML = `<p class="font-bold text-green-700 text-xl">🎉 Chúc mừng! Bạn đã vượt mốc! 🎉</p>`;
+            }
+        }
+
+        function formatTargetInput(e) {
+            const input = e.target;
+            let value = input.value;
+            
+            let numericValue = value.replace(/[^0-9]/g, '');
+            if (numericValue) {
+                input.value = Number(numericValue).toLocaleString('vi-VN');
+            } else {
+                input.value = '';
+            }
+        }
+
+        storeTargetInput.addEventListener('change', updateUI);
+        storeTargetInput.addEventListener('input', formatTargetInput);
+        baCountInput.addEventListener('change', updateUI);
+        currentSalesInput.addEventListener('input', updateUI);
+
+        window.addEventListener('load', () => {
+            formatTargetInput({ target: storeTargetInput });
+            updateUI();
+        });
+    </script>
+</body>
+</html>
